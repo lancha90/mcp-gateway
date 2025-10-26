@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - FastMCP Gateway{% endblock %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div x-data="dashboardData()" x-init="init()">
+    <!-- Cards de resumen -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- APIs Activas -->
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700 hover:border-blue-500 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">APIs Activas</p>
+                    <h3 class="text-3xl font-bold">{{ metrics.active_apis }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">de {{ metrics.total_apis }} totales</p>
+                </div>
+                <div class="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-plug text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Equipos -->
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700 hover:border-green-500 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">Equipos</p>
+                    <h3 class="text-3xl font-bold">{{ metrics.total_teams }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">configurados</p>
+                </div>
+                <div class="w-12 h-12 bg-green-600 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-users text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- CPU -->
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700 hover:border-purple-500 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">CPU</p>
+                    <h3 class="text-3xl font-bold">{{ "%.1f"|format(metrics.cpu_percent) }}%</h3>
+                    <p class="text-xs text-gray-500 mt-1">uso actual</p>
+                </div>
+                <div class="w-12 h-12 bg-purple-600 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-microchip text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Memoria -->
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700 hover:border-yellow-500 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-gray-400 text-sm mb-1">Memoria</p>
+                    <h3 class="text-3xl font-bold">{{ "%.0f"|format(metrics.memory_usage_mb) }}</h3>
+                    <p class="text-xs text-gray-500 mt-1">MB ({{ "%.1f"|format(metrics.memory_percent) }}%)</p>
+                </div>
+                <div class="w-12 h-12 bg-yellow-600 rounded-lg flex items-center justify-center">
+                    <i class="fas fa-memory text-xl"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sección de información -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <!-- APIs Configuradas -->
+        <div class="bg-gray-800 rounded-lg border border-gray-700">
+            <div class="px-6 py-4 border-b border-gray-700 flex items-center justify-between">
+                <h3 class="text-lg font-semibold flex items-center">
+                    <i class="fas fa-plug mr-2 text-blue-400"></i>
+                    APIs Configuradas
+                </h3>
+                <a href="/admin/apis" class="text-sm text-blue-400 hover:text-blue-300">
+                    Ver todas <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+            <div class="p-6">
+                {% if apis %}
+                <div class="space-y-3">
+                    {% for api in apis %}
+                    <div class="flex items-center justify-between p-3 bg-gray-700 rounded-lg hover:bg-gray-650 transition">
+                        <div class="flex items-center flex-1">
+                            <div class="w-2 h-2 rounded-full mr-3 {{ 'bg-green-500 animate-pulse' if api.enabled else 'bg-gray-500' }}"></div>
+                            <div class="flex-1">
+                                <p class="font-medium">{{ api.display_name }}</p>
+                                <p class="text-xs text-gray-400">{{ api.name }}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs px-2 py-1 rounded {{ 'bg-green-600' if api.enabled else 'bg-gray-600' }}">
+                                {{ 'Activa' if api.enabled else 'Inactiva' }}
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-8 text-gray-500">
+                    <i class="fas fa-inbox text-4xl mb-3"></i>
+                    <p>No hay APIs configuradas</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Información del Sistema -->
+        <div class="bg-gray-800 rounded-lg border border-gray-700">
+            <div class="px-6 py-4 border-b border-gray-700">
+                <h3 class="text-lg font-semibold flex items-center">
+                    <i class="fas fa-info-circle mr-2 text-green-400"></i>
+                    Información del Sistema
+                </h3>
+            </div>
+            <div class="p-6">
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-clock text-blue-400 mr-3"></i>
+                            <span class="text-gray-400">Uptime</span>
+                        </div>
+                        <span class="font-medium">{{ metrics.uptime_formatted }}</span>
+                    </div>
+
+                    <div class="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-plug text-blue-400 mr-3"></i>
+                            <span class="text-gray-400">Total APIs</span>
+                        </div>
+                        <span class="font-medium">{{ metrics.total_apis }}</span>
+                    </div>
+
+                    <div class="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-power-off text-gray-400 mr-3"></i>
+                            <span class="text-gray-400">APIs Inactivas</span>
+                        </div>
+                        <span class="font-medium">{{ metrics.inactive_apis }}</span>
+                    </div>
+
+                    <div class="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-users text-green-400 mr-3"></i>
+                            <span class="text-gray-400">Equipos</span>
+                        </div>
+                        <span class="font-medium">{{ metrics.total_teams }}</span>
+                    </div>
+
+                    <div class="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-tachometer-alt text-purple-400 mr-3"></i>
+                            <span class="text-gray-400">CPU</span>
+                        </div>
+                        <span class="font-medium">{{ "%.1f"|format(metrics.cpu_percent) }}%</span>
+                    </div>
+
+                    <div class="flex justify-between items-center p-3 bg-gray-700 rounded-lg">
+                        <div class="flex items-center">
+                            <i class="fas fa-memory text-yellow-400 mr-3"></i>
+                            <span class="text-gray-400">Memoria</span>
+                        </div>
+                        <span class="font-medium">{{ "%.1f"|format(metrics.memory_percent) }}%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    {% if user.role == 'admin' %}
+    <div class="bg-gray-800 rounded-lg border border-gray-700 p-6">
+        <h3 class="text-lg font-semibold mb-4 flex items-center">
+            <i class="fas fa-bolt mr-2 text-yellow-400"></i>
+            Acciones Rápidas
+        </h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <a href="/admin/apis" class="flex items-center justify-center p-4 bg-blue-600 hover:bg-blue-700 rounded-lg transition text-center">
+                <i class="fas fa-plus-circle mr-2"></i>
+                Nueva API
+            </a>
+            <a href="/admin/teams" class="flex items-center justify-center p-4 bg-green-600 hover:bg-green-700 rounded-lg transition text-center">
+                <i class="fas fa-users-cog mr-2"></i>
+                Gestionar Equipos
+            </a>
+            <a href="/admin/metrics" class="flex items-center justify-center p-4 bg-purple-600 hover:bg-purple-700 rounded-lg transition text-center">
+                <i class="fas fa-chart-line mr-2"></i>
+                Ver Métricas
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function dashboardData() {
+    return {
+        async init() {
+            // Inicialización del dashboard
+            console.log('Dashboard initialized');
+        }
+    };
+}
+</script>
+{% endblock %}

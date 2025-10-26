@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Logs{% endblock %}
+{% block page_title %}Logs del Sistema{% endblock %}
+{% block content %}
+<div x-data="logViewer()" x-init="init()">
+    <div class="mb-6 flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <select x-model="selectedLevel" @change="loadLogs()" class="bg-gray-700 border border-gray-600 rounded-lg px-4 py-2">
+                <option value="">Todos los niveles</option>
+                <option value="DEBUG">DEBUG</option>
+                <option value="INFO">INFO</option>
+                <option value="WARNING">WARNING</option>
+                <option value="ERROR">ERROR</option>
+            </select>
+
+            <label class="flex items-center space-x-2">
+                <input type="checkbox" x-model="autoRefresh" @change="toggleAutoRefresh()" class="rounded">
+                <span class="text-sm">Auto-refresh</span>
+            </label>
+
+            <button @click="loadLogs()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg transition">
+                <i class="fas fa-sync-alt mr-2"></i> Actualizar
+            </button>
+        </div>
+
+        <div class="text-sm text-gray-400">
+            <span x-text="logs.length"></span> logs mostrados
+        </div>
+    </div>
+
+    <div class="bg-black rounded-lg p-4 font-mono text-sm overflow-y-auto border border-gray-700" style="height: 600px;" id="logContainer">
+        <template x-for="log in logs" :key="log.timestamp">
+            <div class="mb-2 hover:bg-gray-900 p-2 rounded"
+                :class="{
+                    'text-blue-400': log.level === 'DEBUG',
+                    'text-green-400': log.level === 'INFO',
+                    'text-yellow-400': log.level === 'WARNING',
+                    'text-red-400': log.level === 'ERROR'
+                }">
+                <span class="text-gray-500" x-text="log.timestamp"></span>
+                <span class="font-bold" x-text="'[' + log.level + ']'"></span>
+                <span x-text="log.message"></span>
+            </div>
+        </template>
+
+        <template x-if="logs.length === 0">
+            <div class="text-center text-gray-500 py-8">
+                No hay logs disponibles
+            </div>
+        </template>
+    </div>
+</div>
+
+<script>
+function logViewer() {
+    return {
+        logs: [],
+        selectedLevel: '',
+        autoRefresh: false,
+        refreshInterval: null,
+
+        async init() {
+            await this.loadLogs();
+            this.scrollToBottom();
+        },
+
+        async loadLogs() {
+            try {
+                const url = `/admin/api/logs?lines=200${this.selectedLevel ? '&level=' + this.selectedLevel : ''}`;
+                const data = await apiFetch(url);
+                this.logs = data.logs.reverse(); // Mostrar más recientes primero
+                this.$nextTick(() => this.scrollToBottom());
+            } catch (error) {
+                console.error('Error loading logs:', error);
+            }
+        },
+
+        toggleAutoRefresh() {
+            if (this.autoRefresh) {
+                this.startAutoRefresh();
+            } else {
+                this.stopAutoRefresh();
+            }
+        },
+
+        startAutoRefresh() {
+            this.refreshInterval = setInterval(() => {
+                this.loadLogs();
+            }, 3000); // Cada 3 segundos
+        },
+
+        stopAutoRefresh() {
+            if (this.refreshInterval) {
+                clearInterval(this.refreshInterval);
+                this.refreshInterval = null;
+            }
+        },
+
+        scrollToBottom() {
+            const container = document.getElementById('logContainer');
+            if (container) {
+                container.scrollTop = container.scrollHeight;
+            }
+        },
+
+        destroy() {
+            this.stopAutoRefresh();
+        }
+    };
+}
+</script>
+{% endblock %}

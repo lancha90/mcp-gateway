@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Login - FastMCP Gateway{% endblock %}
+
+{% block fullscreen_content %}
+<div class="min-h-screen flex items-center justify-center bg-gray-900">
+    <div class="max-w-md w-full bg-gray-800 rounded-lg shadow-xl p-8 border border-gray-700">
+        <div class="text-center mb-8">
+            <div class="mb-4">
+                <i class="fas fa-shield-alt text-6xl text-blue-400"></i>
+            </div>
+            <h1 class="text-3xl font-bold text-blue-400 mb-2">FastMCP Gateway</h1>
+            <p class="text-gray-400">Panel de Administración</p>
+        </div>
+
+        <form id="loginForm" class="space-y-6">
+            <div>
+                <label for="username" class="block text-sm font-medium mb-2 text-gray-300">
+                    <i class="fas fa-user mr-2"></i>Usuario
+                </label>
+                <input type="text" id="username" name="username" required
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 transition"
+                    placeholder="Ingresa tu usuario"
+                    autocomplete="username">
+            </div>
+
+            <div>
+                <label for="password" class="block text-sm font-medium mb-2 text-gray-300">
+                    <i class="fas fa-lock mr-2"></i>Contraseña
+                </label>
+                <input type="password" id="password" name="password" required
+                    class="w-full px-4 py-3 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 transition"
+                    placeholder="Ingresa tu contraseña"
+                    autocomplete="current-password">
+            </div>
+
+            <button type="submit"
+                id="loginBtn"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition flex items-center justify-center">
+                <span id="loginBtnText">
+                    <i class="fas fa-sign-in-alt mr-2"></i>Iniciar Sesión
+                </span>
+                <span id="loginBtnLoading" class="hidden">
+                    <i class="fas fa-spinner fa-spin mr-2"></i>Iniciando sesión...
+                </span>
+            </button>
+        </form>
+
+        <div id="error" class="mt-4 p-3 bg-red-900 border border-red-700 text-red-200 rounded-lg text-sm hidden">
+            <i class="fas fa-exclamation-circle mr-2"></i>
+            <span id="errorMessage"></span>
+        </div>
+
+        <div class="mt-6 text-center">
+            <p class="text-xs text-gray-500">
+                FastMCP Gateway v1.0 - Protegido por autenticación
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const errorDiv = document.getElementById('error');
+    const errorMessage = document.getElementById('errorMessage');
+    const loginBtn = document.getElementById('loginBtn');
+    const loginBtnText = document.getElementById('loginBtnText');
+    const loginBtnLoading = document.getElementById('loginBtnLoading');
+
+    // Ocultar error previo
+    errorDiv.classList.add('hidden');
+
+    // Mostrar loading
+    loginBtn.disabled = true;
+    loginBtnText.classList.add('hidden');
+    loginBtnLoading.classList.remove('hidden');
+
+    const formData = new FormData(e.target);
+
+    try {
+        const response = await fetch('/admin/login', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (response.ok && data.success) {
+            // Login exitoso, redirigir
+            window.location.href = data.redirect || '/admin/dashboard';
+        } else {
+            // Mostrar error
+            errorMessage.textContent = data.message || data.detail || 'Error de autenticación';
+            errorDiv.classList.remove('hidden');
+
+            // Reset botón
+            loginBtn.disabled = false;
+            loginBtnText.classList.remove('hidden');
+            loginBtnLoading.classList.add('hidden');
+        }
+    } catch (error) {
+        // Error de conexión
+        errorMessage.textContent = 'Error de conexión con el servidor';
+        errorDiv.classList.remove('hidden');
+
+        // Reset botón
+        loginBtn.disabled = false;
+        loginBtnText.classList.remove('hidden');
+        loginBtnLoading.classList.add('hidden');
+    }
+});
+
+// Focus en el campo de usuario al cargar
+document.getElementById('username').focus();
+
+// Enter en cualquier campo hace submit
+document.getElementById('username').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('password').focus();
+    }
+});
+</script>
+{% endblock %}

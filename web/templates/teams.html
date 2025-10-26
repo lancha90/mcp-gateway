@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Equipos{% endblock %}
+{% block page_title %}Gestión de Equipos{% endblock %}
+{% block content %}
+<div x-data="teamManager()" x-init="init()">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <p class="text-gray-400">Administra los equipos y sus permisos de acceso</p>
+        </div>
+        {% if user.role == 'admin' %}
+        <button @click="newTeam()" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-lg transition">
+            <i class="fas fa-plus mr-2"></i> Nuevo Equipo
+        </button>
+        {% endif %}
+    </div>
+
+    <div class="bg-gray-800 rounded-lg overflow-hidden border border-gray-700">
+        <table class="w-full">
+            <thead class="bg-gray-700">
+                <tr>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase">Nombre</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase">API Key</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase">APIs Permitidas</th>
+                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-300 uppercase">Descripción</th>
+                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-300 uppercase">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-700">
+                <template x-for="team in teams" :key="team.name">
+                    <tr class="hover:bg-gray-750">
+                        <td class="px-6 py-4 font-medium" x-text="team.name"></td>
+                        <td class="px-6 py-4">
+                            <code class="text-xs bg-gray-900 px-2 py-1 rounded" x-text="team.api_key.substring(0, 20) + '...'"></code>
+                        </td>
+                        <td class="px-6 py-4 text-sm">
+                            <template x-if="team.allowed_apis.includes('*')">
+                                <span class="px-2 py-1 bg-green-600 text-xs rounded">Todas</span>
+                            </template>
+                            <template x-if="!team.allowed_apis.includes('*')">
+                                <span class="text-gray-400" x-text="team.allowed_apis.join(', ')"></span>
+                            </template>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-400" x-text="team.description"></td>
+                        <td class="px-6 py-4 text-right">
+                            {% if user.role == 'admin' %}
+                            <button @click="regenerateKey(team.name)" class="text-yellow-400 hover:text-yellow-300 mr-3" title="Regenerar API Key">
+                                <i class="fas fa-key"></i>
+                            </button>
+                            <button @click="deleteTeam(team.name)" class="text-red-400 hover:text-red-300" title="Eliminar">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                </template>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function teamManager() {
+    return {
+        teams: [],
+
+        async init() {
+            await this.loadTeams();
+        },
+
+        async loadTeams() {
+            try {
+                const data = await apiFetch('/admin/api/teams-json');
+                this.teams = data.teams;
+            } catch (error) {
+                console.error('Error loading teams:', error);
+            }
+        },
+
+        newTeam() {
+            const name = prompt('Nombre del equipo:');
+            if (!name) return;
+
+            const apis = prompt('APIs permitidas (separadas por coma, o * para todas):');
+            if (!apis) return;
+
+            this.createTeam(name, apis.split(',').map(s => s.trim()));
+        },
+
+        async createTeam(name, allowedApis) {
+            try {
+                await apiFetch('/admin/api/teams', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        name: name,
+                        allowed_apis: allowedApis,
+                        description: ''
+                    })
+                });
+                showToast('Equipo creado', 'success');
+                await this.loadTeams();
+            } catch (error) {
+                console.error('Error creating team:', error);
+            }
+        },
+
+        async regenerateKey(teamName) {
+            if (!confirmAction(`¿Regenerar la API key del equipo '${teamName}'? La key anterior dejará de funcionar.`)) return;
+
+            try {
+                const data = await apiFetch(`/admin/api/teams/${teamName}/regenerate-key`, { method: 'POST' });
+                alert(`Nueva API Key:\n${data.api_key}\n\nGuárdala en un lugar seguro, no podrás verla nuevamente.`);
+                await this.loadTeams();
+            } catch (error) {
+                console.error('Error regenerating key:', error);
+            }
+        },
+
+        async deleteTeam(teamName) {
+            if (!confirmAction(`¿Eliminar el equipo '${teamName}'? Esta acción no se puede deshacer.`)) return;
+
+            try {
+                await apiFetch(`/admin/api/teams/${teamName}`, { method: 'DELETE' });
+                showToast('Equipo eliminado', 'success');
+                await this.loadTeams();
+            } catch (error) {
+                console.error('Error deleting team:', error);
+            }
+        }
+    };
+}
+</script>
+{% endblock %}
