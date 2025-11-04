@@ -348,7 +348,7 @@ web_admin:
 **Solución:**
 ```bash
 # Verifica que los archivos existen en la raíz
-ls -la auth.py models.py web_routes.py
+ls -la auth.py web_models.py web_routes.py
 
 # Reinstala dependencias
 pip install -r requirements.txt

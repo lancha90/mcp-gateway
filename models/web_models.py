@@ -5,7 +5,7 @@ Modelos de datos para la API web del FastMCP Gateway
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field, HttpUrl, validator
+from pydantic import BaseModel, Field, HttpUrl, validator, field_validator
 
 
 # ============================================================================
@@ -88,28 +88,28 @@ class APIConfigWeb(BaseModel):
         description="Métodos HTTP a incluir"
     )
 
-    @validator('openapi_source')
+    @field_validator('openapi_source')
     def validate_openapi_source(cls, v):
         """Validar que el source sea válido"""
         if v not in ['file', 'url']:
             raise ValueError("openapi_source debe ser 'file' o 'url'")
         return v
 
-    @validator('openapi_path')
+    @field_validator('openapi_path')
     def validate_openapi_path(cls, v, values):
         """Validar que si source es file, se proporcione path"""
         if values.get('openapi_source') == 'file' and not v:
             raise ValueError("openapi_path es requerido cuando openapi_source es 'file'")
         return v
 
-    @validator('openapi_url')
+    @field_validator('openapi_url')
     def validate_openapi_url(cls, v, values):
         """Validar que si source es url, se proporcione url"""
         if values.get('openapi_source') == 'url' and not v:
             raise ValueError("openapi_url es requerido cuando openapi_source es 'url'")
         return v
 
-    @validator('auth_type')
+    @field_validator('auth_type')
     def validate_auth_type(cls, v):
         """Validar tipo de autenticación"""
         valid_types = ['none', 'bearer', 'api_key', 'basic', 'oauth2']
@@ -147,7 +147,7 @@ class TeamConfigWeb(BaseModel):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
 
-    @validator('allowed_apis')
+    @field_validator('allowed_apis')
     def validate_allowed_apis(cls, v):
         """Validar que se especifique al menos una API"""
         if not v or len(v) == 0:
@@ -246,7 +246,7 @@ class PaginationParams(BaseModel):
     page: int = Field(default=1, ge=1)
     per_page: int = Field(default=20, ge=1, le=100)
     sort_by: Optional[str] = None
-    sort_order: str = Field(default="asc", regex="^(asc|desc)$")
+    sort_order: str = Field(default="asc", pattern="^(asc|desc)$")
 
 
 class ValidationRequest(BaseModel):

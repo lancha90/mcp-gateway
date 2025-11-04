@@ -14,33 +14,28 @@ from typing import Dict, List, Optional
 import psutil
 import yaml
 from fastapi import Form, HTTPException, Request, Response, Depends
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from auth import WebAuthManager
-from models import (
+from models.models import Config
+from models.web_models import (
     APIConfigWeb,
     APIMetrics,
     APIResponse,
-    LoginRequest,
-    LoginResponse,
     SystemMetrics,
     TeamConfigWeb,
     TeamResponse,
-    SuccessResponse,
-    ErrorResponse,
     LogsResponse,
     LogEntry
 )
 
 logger = logging.getLogger("fastmcp_gateway.web_routes")
 
-
 class WebAdminRoutes:
     """Clase que maneja todas las rutas del panel web"""
 
-    def __init__(self, gateway_instance):
+    def __init__(self, gateway_instance, gateway_config: Config):
         """
         Inicializar rutas web
 
@@ -48,6 +43,7 @@ class WebAdminRoutes:
             gateway_instance: Instancia de FastMCPGateway
         """
         self.gateway = gateway_instance
+        self.config = gateway_config
         self.web_auth: Optional[WebAuthManager] = None
         self.templates: Optional[Jinja2Templates] = None
         self.start_time = datetime.utcnow()
@@ -85,7 +81,7 @@ class WebAdminRoutes:
                 "login.html",
                 {
                     "request": request,
-                    "company_name": self.gateway.config.get('web_admin', {}).get('ui', {}).get('company_name', 'FastMCP Gateway')
+                    "company_name": self.config.web_admin.ui.company_name
                 }
             )
 
@@ -146,7 +142,7 @@ class WebAdminRoutes:
                     "metrics": metrics.dict(),
                     "apis": [api.dict() for api in self.gateway.config.apis],
                     "teams": [team.dict() for team in self.gateway.config.teams],
-                    "ui_config": self.gateway.config.get('web_admin', {}).get('ui', {})
+                    "ui_config": self.config.web_admin.ui.dict()
                 }
             )
 
@@ -165,13 +161,15 @@ class WebAdminRoutes:
                 api_dict['is_loaded'] = api.name in self.gateway.mcp_servers
                 apis_data.append(api_dict)
 
+            logger.info(f"[WebAdminRoutes:list_apis_web] - UI {apis_data}")
+
             return self.templates.TemplateResponse(
                 "apis.html",
                 {
                     "request": request,
                     "user": user,
                     "apis": apis_data,
-                    "ui_config": self.gateway.config.get('web_admin', {}).get('ui', {})
+                    "ui_config": self.config.web_admin.ui.dict()
                 }
             )
 
@@ -379,7 +377,7 @@ class WebAdminRoutes:
                     "request": request,
                     "user": user,
                     "teams": teams_data,
-                    "ui_config": self.gateway.config.get('web_admin', {}).get('ui', {})
+                    "ui_config": self.config.web_admin.ui.dict()
                 }
             )
 
@@ -548,7 +546,7 @@ class WebAdminRoutes:
                 {
                     "request": request,
                     "user": user,
-                    "ui_config": self.gateway.config.get('web_admin', {}).get('ui', {})
+                    "ui_config": self.config.web_admin.ui.dict()
                 }
             )
 
@@ -582,7 +580,7 @@ class WebAdminRoutes:
                 {
                     "request": request,
                     "user": user,
-                    "ui_config": self.gateway.config.get('web_admin', {}).get('ui', {})
+                    "ui_config": self.config.web_admin.ui.dict()
                 }
             )
 
@@ -777,7 +775,7 @@ class WebAdminRoutes:
             # Convertir config a dict
             config_dict = {
                 'gateway': self.gateway.config.gateway.dict(),
-                'web_admin': self.gateway.config.dict().get('web_admin', {}),
+                'web_admin': self.config.web_admin.dict(),
                 'apis': [api.dict() for api in self.gateway.config.apis],
                 'teams': [team.dict() for team in self.gateway.config.teams],
                 'observability': self.gateway.config.observability.dict()

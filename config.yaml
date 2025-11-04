@@ -1,5 +1,5 @@
 gateway:
-  name: "FastMCP Enterprise Gateway"
+  name: "4Human Enterprise Gateway"
   host: "0.0.0.0"
   port: 4000
   log_level: "INFO"
@@ -32,72 +32,26 @@ web_admin:
   # Configuración UI
   ui:
     theme: "dark"  # dark, light
-    company_name: "Mi Empresa"
+    company_name: "4Human"
     logo_url: "/static/img/logo.svg"
     items_per_page: 20
 
 # Configuración de APIs
 # Cada API se convierte automáticamente en un servidor MCP
 apis:
-  # Ejemplo 1: API de CRM cargada desde archivo local
-  - name: "crm"
-    display_name: "CRM System API"
-    description: "Sistema de gestión de relaciones con clientes"
-    enabled: true
-    openapi:
-      path: "./specs/crm-openapi.yaml"
-      # Alternativamente, puedes usar una URL:
-      # url: "https://api.crm.example.com/openapi.json"
-    backend:
-      base_url: "https://crm.example.com/api/v1"
-      timeout: 30
-      auth:
-        type: "bearer"  # bearer, api_key, basic, oauth2
-        token: "${CRM_API_TOKEN}"
-    access:
-      teams: ["sales", "marketing", "admin"]
-      rate_limit:
-        requests_per_minute: 100
-    conversion:
-      exclude_paths:
-        - "/admin/*"
-        - "/internal/*"
-      include_methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
-
-  # Ejemplo 2: API de Inventario con autenticación API Key
-  - name: "inventory"
-    display_name: "Inventory Management API"
-    description: "Sistema de gestión de inventario y almacén"
-    enabled: true
-    openapi:
-      path: "./specs/inventory-openapi.yaml"
-    backend:
-      base_url: "https://inventory.example.com/api"
-      timeout: 45
-      auth:
-        type: "api_key"
-        api_key: "${INVENTORY_API_KEY}"
-        header_name: "X-API-Key"
-    access:
-      teams: ["operations", "admin"]
-      rate_limit:
-        requests_per_minute: 200
-    conversion:
-      include_methods: ["GET", "POST", "PUT", "DELETE"]
-
   # Ejemplo 3: API Pública cargada desde URL
-  - name: "weather"
-    display_name: "Weather API"
-    description: "API pública de información meteorológica"
+  - name: "pet-store"
+    display_name: "PetStore API"
+    description: "API pública de información del mercado"
     enabled: true
     openapi:
-      url: "https://api.weather.example.com/openapi.json"
+      url: "http://127.0.0.1:8001/pet-api.json"
     backend:
-      base_url: "https://api.weather.example.com/v1"
+      base_url: "http://petstore.swagger.io/v1"
       timeout: 15
       auth:
         type: "api_key"
-        api_key: "${WEATHER_API_KEY}"
+        api_key: "dmha90"
         header_name: "X-API-Key"
     access:
       teams: ["*"]  # Disponible para todos los equipos

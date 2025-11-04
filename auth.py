@@ -4,11 +4,13 @@ Sistema de autenticación para el panel web del FastMCP Gateway
 
 import logging
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, List
 
 import bcrypt
 import jwt
 from fastapi import Cookie, HTTPException
+
+from models.models import UserConfig, AuthSecretConfig
 
 logger = logging.getLogger("fastmcp_gateway.auth")
 
@@ -16,17 +18,16 @@ logger = logging.getLogger("fastmcp_gateway.auth")
 class WebAuthManager:
     """Gestor de autenticación para el panel web"""
 
-    def __init__(self, config: dict):
+    def __init__(self, users: List[UserConfig], auth: AuthSecretConfig):
         """
         Inicializar gestor de autenticación web
 
         Args:
             config: Configuración de web_admin del config.yaml
         """
-        self.config = config
-        self.users = {u['username']: u for u in config.get('users', [])}
-        self.secret = config['auth']['session_secret']
-        self.token_expiry_hours = config['auth'].get('token_expiry_hours', 24)
+        self.users = {u.username: u for u in users}
+        self.secret = auth.session_secret
+        self.token_expiry_hours = auth.token_expiry_hours
 
         logger.info(f"[WebAuthManager:__init__] - Web auth manager initialized [users={len(self.users)}]")
 
@@ -46,7 +47,7 @@ class WebAuthManager:
             logger.warning(f"[WebAuthManager:verify_password] - User not found [username={username}]")
             return False
 
-        password_hash = user.get('password_hash', '')
+        password_hash = user.password_hash
         if not password_hash:
             logger.error(f"[WebAuthManager:verify_password] - No password hash configured [username={username}]")
             return False
@@ -89,8 +90,8 @@ class WebAuthManager:
 
         payload = {
             'username': username,
-            'role': user.get('role', 'operator'),
-            'email': user.get('email', ''),
+            'role': user.role,
+            'email': user.email,
             'iat': now,
             'exp': expiry
         }

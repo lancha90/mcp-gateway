@@ -13,16 +13,18 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-
 import httpx
 import yaml
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Header, Request, Depends
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi.responses import PlainTextResponse
 from fastmcp import FastMCP
 from prometheus_client import Counter, Gauge, Histogram, generate_latest
-from pydantic import BaseModel, Field, validator
-
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from auth import WebAuthManager
+from models.models import OpenAPIConfig, BackendConfig, Config, TeamConfig
+from web_routes import WebAdminRoutes
 
 # ============================================================================
 # CONFIGURACIÓN DE LOGGING
@@ -51,102 +53,6 @@ def setup_logging(level: str = "INFO", format_type: str = "json") -> logging.Log
 
 
 logger = setup_logging()
-
-
-# ============================================================================
-# MODELOS PYDANTIC PARA VALIDACIÓN DE CONFIGURACIÓN
-# ============================================================================
-
-class AuthConfig(BaseModel):
-    """Configuración de autenticación para backends"""
-    type: str = Field(..., description="Tipo de autenticación: bearer, api_key, basic, oauth2")
-    token: Optional[str] = None
-    api_key: Optional[str] = None
-    header_name: Optional[str] = "X-API-Key"
-    username: Optional[str] = None
-    password: Optional[str] = None
-
-
-class RateLimitConfig(BaseModel):
-    """Configuración de rate limiting"""
-    requests_per_minute: int = 100
-
-
-class AccessConfig(BaseModel):
-    """Configuración de control de acceso"""
-    teams: List[str] = Field(default_factory=list)
-    rate_limit: Optional[RateLimitConfig] = None
-
-
-class ConversionConfig(BaseModel):
-    """Configuración de conversión OpenAPI a MCP"""
-    exclude_paths: List[str] = Field(default_factory=list)
-    include_methods: List[str] = Field(default_factory=lambda: ["GET", "POST", "PUT", "DELETE", "PATCH"])
-
-
-class BackendConfig(BaseModel):
-    """Configuración del backend de la API"""
-    base_url: str
-    timeout: int = 30
-    auth: Optional[AuthConfig] = None
-
-
-class OpenAPIConfig(BaseModel):
-    """Configuración de la especificación OpenAPI"""
-    path: Optional[str] = None
-    url: Optional[str] = None
-
-    @validator('path', 'url')
-    def validate_source(cls, v, values):
-        """Valida que se proporcione path o url"""
-        if not v and not values.get('path') and not values.get('url'):
-            raise ValueError("Debe proporcionar 'path' o 'url' para la especificación OpenAPI")
-        return v
-
-
-class APIConfig(BaseModel):
-    """Configuración de una API"""
-    name: str
-    display_name: str
-    enabled: bool = True
-    openapi: OpenAPIConfig
-    backend: BackendConfig
-    access: AccessConfig = Field(default_factory=AccessConfig)
-    conversion: ConversionConfig = Field(default_factory=ConversionConfig)
-    description: Optional[str] = None
-
-
-class TeamConfig(BaseModel):
-    """Configuración de un equipo"""
-    name: str
-    api_key: str
-    allowed_apis: List[str]
-    description: Optional[str] = None
-
-
-class ObservabilityConfig(BaseModel):
-    """Configuración de observabilidad"""
-    prometheus: Dict[str, Any] = Field(default_factory=lambda: {"enabled": True, "port": 9090})
-    logging: Dict[str, str] = Field(default_factory=lambda: {"level": "INFO", "format": "json"})
-
-
-class GatewayConfig(BaseModel):
-    """Configuración principal del gateway"""
-    name: str = "FastMCP Enterprise Gateway"
-    host: str = "0.0.0.0"
-    port: int = 4000
-    log_level: str = "INFO"
-    master_key: str
-    require_auth: bool = True
-
-
-class Config(BaseModel):
-    """Configuración completa del sistema"""
-    gateway: GatewayConfig
-    apis: List[APIConfig]
-    teams: List[TeamConfig] = Field(default_factory=list)
-    observability: ObservabilityConfig = Field(default_factory=ObservabilityConfig)
-
 
 # ============================================================================
 # MÉTRICAS PROMETHEUS
@@ -334,6 +240,9 @@ class FastMCPGateway:
         self.http_clients: Dict[str, httpx.AsyncClient] = {}
         self.teams_by_key: Dict[str, TeamConfig] = {}
         self.app = FastAPI(title="FastMCP Gateway")
+        self.web_routes = None
+        self.web_auth = None
+        self.templates = None
 
         # Configurar rutas
         self._setup_routes()
@@ -496,6 +405,37 @@ class FastMCPGateway:
 
             return response
 
+    async def _setup_web_admin(self):
+        """Configurar panel web de administración"""
+        web_config = self.config.web_admin
+
+        if not web_config or not web_config.enabled:
+            logger.info("[gateway:_setup_web_admin] - Web admin disabled")
+            return
+
+        logger.info("[gateway:_setup_web_admin] - Setting up web admin panel")
+
+        try:
+            # Montar archivos estáticos
+            self.app.mount("/static", StaticFiles(directory="web/static"), name="static")
+
+            # Configurar templates Jinja2
+            self.templates = Jinja2Templates(directory="web/templates")
+
+            # Inicializar autenticación web
+            self.web_auth = WebAuthManager(web_config.users, web_config.auth)
+
+            # Inicializar y configurar rutas web
+            self.web_routes = WebAdminRoutes(self, self.config)
+            self.web_routes.setup(self.web_auth, self.templates)
+
+            logger.info(
+                f"[gateway:_setup_web_admin] - Web admin panel configured [port={web_config.port}]")
+
+        except Exception as e:
+            logger.error(f"[gateway:_setup_web_admin] - Error setting up web admin [error={str(e)}]")
+            raise
+
     async def verify_auth(self, authorization: str = Header(None)) -> TeamConfig:
         """
         Verifica la autenticación mediante API key
@@ -602,7 +542,6 @@ class FastMCPGateway:
                     openapi_spec=spec,
                     client=http_client,
                     name=api_config.display_name,
-                    description=description
                 )
 
                 # Almacenar servidor MCP
@@ -661,6 +600,8 @@ APIs:
 
             # Cargar APIs
             await self.load_apis()
+
+            await self._setup_web_admin()
 
             # Imprimir banner
             self.print_banner()
